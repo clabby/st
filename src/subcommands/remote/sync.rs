@@ -31,18 +31,10 @@ impl SyncCmd {
         let branches_without_trunk = branches.iter().skip(1).cloned().collect::<Vec<_>>();
 
         // Pull all of the latest changes from GitHub.
-        if ctx.is_fork_model() {
-            println!(
-                "\n🐙 Pulling latest changes: Trunk from `{}`, branches from `{}`...",
-                Color::Blue.paint(&ctx.tree.pr_remote),
-                Color::Blue.paint(&ctx.tree.push_remote)
-            );
-        } else {
-            println!(
-                "\n🐙 Pulling latest changes from remote `{}`...",
-                Color::Blue.paint(&ctx.tree.pr_remote)
-            );
-        }
+        println!(
+            "\n🐙 Pulling latest changes from remote `{}`...",
+            Color::Blue.paint(&ctx.tree.remote)
+        );
         self.pull_changes(&mut ctx, branches.as_slice()).await?;
 
         // Attempt to restack the current stack with the new changes.
@@ -93,16 +85,7 @@ impl SyncCmd {
                 continue;
             }
 
-            // Determine which remote to pull from based on branch type and fork model
-            let pull_remote = if branch == &ctx.tree.trunk_name {
-                // Always pull trunk from PR remote (upstream)
-                &ctx.tree.pr_remote
-            } else {
-                // Feature branches: pull from push remote (fork)
-                &ctx.tree.push_remote
-            };
-
-            if let Err(e) = ctx.repository.pull_branch(branch, pull_remote) {
+            if let Err(e) = ctx.repository.pull_branch(branch, &ctx.tree.remote) {
                 eprintln!("{}\n\n", e);
 
                 let message = format!(
@@ -117,7 +100,7 @@ impl SyncCmd {
 
                 if option.contains("Overwrite") {
                     ctx.repository
-                        .set_target_to_upstream_ref(branch, pull_remote)?;
+                        .set_target_to_upstream_ref(branch, &ctx.tree.remote)?;
                     println!(
                         "Successfully overwrote local branch `{}` with remote version.",
                         Color::Green.paint(branch)

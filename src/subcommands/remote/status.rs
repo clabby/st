@@ -51,7 +51,7 @@ impl StatusCmd {
                 let is_merged = pr_info.merged_at.is_some();
                 let is_closed = pr_info
                     .state
-                    .map_or(true, |s| matches!(s, IssueState::Closed));
+                    .is_none_or(|s| matches!(s, IssueState::Closed));
 
                 if is_draft {
                     row.push("📝 Draft".to_string());

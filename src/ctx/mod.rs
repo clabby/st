@@ -38,12 +38,12 @@ pub struct StContext<'a> {
 }
 
 impl<'a> StContext<'a> {
-    /// Creates a fresh [StContext] with the given [Repository], trunk branch name, and remote names.
-    pub fn fresh(cfg: StConfig, repository: &'a Repository, trunk: String, pr_remote: String, push_remote: String) -> Self {
+    /// Creates a fresh [StContext] with the given [Repository], trunk branch name, and remote name.
+    pub fn fresh(cfg: StConfig, repository: &'a Repository, trunk: String, remote: String) -> Self {
         Self {
             cfg,
             repository,
-            tree: StackTree::new(trunk, pr_remote, push_remote),
+            tree: StackTree::new(trunk, remote),
         }
     }
 
@@ -69,10 +69,10 @@ impl<'a> StContext<'a> {
 
     /// Parses the GitHub owner and repository from the current repository's remote URL.
     pub fn owner_and_repository(&self) -> StResult<(String, String)> {
-        let remote = self.repository.find_remote(&self.tree.pr_remote)?;
+        let remote = self.repository.find_remote(&self.tree.remote)?;
         let url = remote
             .url()
-            .ok_or(StError::RemoteNotFound(self.tree.pr_remote.clone()))?;
+            .ok_or(StError::RemoteNotFound(self.tree.remote.clone()))?;
 
         let (org, repo) = if url.starts_with("git@") {
             // Handle SSH URL: git@github.com:org/repo.git
@@ -108,61 +108,6 @@ impl<'a> StContext<'a> {
         };
 
         Ok((org, repo))
-    }
-
-    /// Returns true if this context is configured for fork model (different push and PR remotes).
-    pub fn is_fork_model(&self) -> bool {
-        self.tree.pr_remote != self.tree.push_remote
-    }
-
-    /// Extracts the owner from a remote URL.
-    fn extract_owner_from_remote(&self, remote_name: &str) -> StResult<String> {
-        let remote = self.repository.find_remote(remote_name)?;
-        let url = remote
-            .url()
-            .ok_or(StError::RemoteNotFound(remote_name.to_string()))?;
-
-        let owner = if url.starts_with("git@") {
-            // Handle SSH URL: git@github.com:owner/repo.git
-            let parts = url.split(':').collect::<Vec<_>>();
-            let repo_parts = parts
-                .get(1)
-                .ok_or(StError::DecodingError(
-                    "Invalid SSH URL format.".to_string(),
-                ))?
-                .split('/')
-                .collect::<Vec<_>>();
-            repo_parts.first().ok_or(StError::DecodingError(
-                "Owner not found.".to_string(),
-            ))?.to_string()
-        } else if url.starts_with("https://") {
-            // Handle HTTPS URL: https://github.com/owner/repo.git
-            let parts = url.split('/').collect::<Vec<_>>();
-            parts.get(parts.len() - 2).ok_or(StError::DecodingError(
-                "Owner not found.".to_string(),
-            ))?.to_string()
-        } else {
-            return Err(StError::DecodingError(
-                "Unsupported remote URL format.".to_string(),
-            ));
-        };
-
-        Ok(owner)
-    }
-
-    /// Gets the push remote owner (for fork model PR head branch formatting).
-    pub fn push_remote_owner(&self) -> StResult<String> {
-        self.extract_owner_from_remote(&self.tree.push_remote)
-    }
-
-    /// Formats a branch name for PR creation (handles fork model).
-    pub fn format_pr_head_branch(&self, branch_name: &str) -> StResult<String> {
-        if self.is_fork_model() {
-            let owner = self.push_remote_owner()?;
-            Ok(format!("{}:{}", owner, branch_name))
-        } else {
-            Ok(branch_name.to_string())
-        }
     }
 
     /// Prunes branches in the context that no longer exist in the git repository.

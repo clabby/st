@@ -16,12 +16,9 @@ use std::collections::{HashMap, HashSet};
 pub struct StackTree {
     /// The name of the trunk branch.
     pub trunk_name: String,
-    /// The name of the remote where pull requests are created (e.g., "upstream").
+    /// The name of the remote for stacking operations.
     #[serde(default = "default_remote_name")]
-    pub pr_remote: String,
-    /// The name of the remote where branches are pushed (e.g., "origin" for forks).
-    #[serde(default = "default_remote_name")]
-    pub push_remote: String,
+    pub remote: String,
     /// A map of branch names to [TrackedBranch]es.
     pub branches: HashMap<String, TrackedBranch>,
 }
@@ -32,8 +29,8 @@ fn default_remote_name() -> String {
 }
 
 impl StackTree {
-    /// Creates a new [StackTree] with the given trunk branch name and remote names.
-    pub fn new(trunk_name: String, pr_remote: String, push_remote: String) -> Self {
+    /// Creates a new [StackTree] with the given trunk branch name and remote name.
+    pub fn new(trunk_name: String, remote: String) -> Self {
         let branches = HashMap::from([(
             trunk_name.clone(),
             TrackedBranch::new(trunk_name.clone(), None, None),
@@ -41,8 +38,7 @@ impl StackTree {
 
         Self {
             trunk_name,
-            pr_remote,
-            push_remote,
+            remote,
             branches,
         }
     }
