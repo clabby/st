@@ -22,7 +22,7 @@ pub trait RepositoryExt {
     ///
     /// ## Returns
     /// - `Result<Branch>` - The current [Branch], or an error.
-    fn current_branch(&self) -> Result<Branch, git2::Error>;
+    fn current_branch(&self) -> Result<Branch<'_>, git2::Error>;
 
     /// Returns the name of the current [Branch].
     ///
@@ -103,7 +103,7 @@ pub trait RepositoryExt {
 }
 
 impl RepositoryExt for Repository {
-    fn current_branch(&self) -> Result<Branch, git2::Error> {
+    fn current_branch(&self) -> Result<Branch<'_>, git2::Error> {
         let head = self.head()?;
         let branch = self.find_branch(
             head.name()

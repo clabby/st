@@ -62,7 +62,7 @@ impl Cli {
     pub(crate) fn load_ctx_or_initialize(
         config: StConfig,
         repo: &Repository,
-    ) -> StResult<StContext> {
+    ) -> StResult<StContext<'_>> {
         // Attempt to load the repository store, or create a new one if it doesn't exist.
         if let Some(ctx) = StContext::try_load(config.clone(), repo)? {
             return Ok(ctx);
@@ -86,13 +86,37 @@ impl Cli {
             .collect::<StResult<Vec<_>>>()?;
         let trunk_branch = Select::new(&setup_message, branches).prompt()?;
 
+        // Get available remotes
+        let remotes: Vec<String> = repo
+            .remotes()?
+            .iter()
+            .filter_map(|r| r.map(|s| s.to_string()))
+            .collect();
+
+        if remotes.is_empty() {
+            return Err(StError::RemoteNotFound("No remotes configured".to_string()));
+        }
+
+        let remote = if remotes.len() == 1 {
+            // If there's only one remote, use it
+            println!(
+                "Using remote '{}' for stacking operations",
+                Blue.paint(&remotes[0])
+            );
+            remotes[0].clone()
+        } else {
+            // Multiple remotes available, let user choose
+            let remote_message = "Select the remote to use for stacking operations:";
+            Select::new(remote_message, remotes).prompt()?
+        };
+
         // Print the welcome message.
         println!(
             "\nSuccessfully set up repository with `{}`. Happy stacking ✨📚\n",
             Blue.paint("st")
         );
 
-        Ok(StContext::fresh(config, repo, trunk_branch))
+        Ok(StContext::fresh(config, repo, trunk_branch, remote))
     }
 }
 

@@ -33,7 +33,7 @@ impl SyncCmd {
         // Pull all of the latest changes from GitHub.
         println!(
             "\n🐙 Pulling latest changes from remote `{}`...",
-            Color::Blue.paint("origin")
+            Color::Blue.paint(&ctx.tree.remote)
         );
         self.pull_changes(&mut ctx, branches.as_slice()).await?;
 
@@ -85,7 +85,7 @@ impl SyncCmd {
                 continue;
             }
 
-            if let Err(e) = ctx.repository.pull_branch(branch, "origin") {
+            if let Err(e) = ctx.repository.pull_branch(branch, &ctx.tree.remote) {
                 eprintln!("{}\n\n", e);
 
                 let message = format!(
@@ -100,7 +100,7 @@ impl SyncCmd {
 
                 if option.contains("Overwrite") {
                     ctx.repository
-                        .set_target_to_upstream_ref(branch, "origin")?;
+                        .set_target_to_upstream_ref(branch, &ctx.tree.remote)?;
                     println!(
                         "Successfully overwrote local branch `{}` with remote version.",
                         Color::Green.paint(branch)

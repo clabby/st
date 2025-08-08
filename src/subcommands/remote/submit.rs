@@ -39,7 +39,7 @@ impl SubmitCmd {
         // Submit the stack.
         println!(
             "\n🐙 Submitting changes to remote `{}`...",
-            Color::Blue.paint("origin")
+            Color::Blue.paint(&ctx.tree.remote)
         );
         self.submit_stack(&mut ctx, &mut pulls, &owner, &repo)
             .await?;
@@ -75,7 +75,7 @@ impl SubmitCmd {
             println!(
                 "Deleted {} closed pull request{}. Run `{}` to re-stack the branches.",
                 Color::Red.paint(num_closed.to_string()),
-                (num_closed != 1).then_some("s").unwrap_or_default(),
+                if num_closed != 1 { "s" } else { "" },
                 Color::Blue.paint("st restack")
             );
         }
@@ -96,6 +96,7 @@ impl SubmitCmd {
         // Iterate over the stack and submit PRs.
         for (i, branch) in stack.iter().enumerate().skip(1) {
             let parent = &stack[i - 1];
+            let remote = ctx.tree.remote.clone();
 
             let tracked_branch = ctx
                 .tree
@@ -141,7 +142,7 @@ impl SubmitCmd {
                 }
 
                 // Push the branch to the remote.
-                ctx.repository.push_branch(branch, "origin", self.force)?;
+                ctx.repository.push_branch(branch, &remote, self.force)?;
 
                 // Print success message.
                 println!("Updated branch `{}` on remote.", Color::Green.paint(branch));
@@ -149,7 +150,7 @@ impl SubmitCmd {
                 // If the PR has not been submitted yet.
 
                 // Push the branch to the remote.
-                ctx.repository.push_branch(branch, "origin", self.force)?;
+                ctx.repository.push_branch(branch, &remote, self.force)?;
 
                 // Prompt the user for PR metadata.
                 let metadata = Self::prompt_pr_metadata(branch, parent)?;
@@ -274,9 +275,11 @@ impl SubmitCmd {
                 comment.push_str(&format!(
                     "* #{}{}\n",
                     remote.pr_number,
-                    (branch == current_branch)
-                        .then_some(" 👈")
-                        .unwrap_or_default()
+                    if branch == current_branch {
+                        " 👈"
+                    } else {
+                        ""
+                    }
                 ));
             }
         }
