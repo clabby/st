@@ -86,13 +86,36 @@ impl Cli {
             .collect::<StResult<Vec<_>>>()?;
         let trunk_branch = Select::new(&setup_message, branches).prompt()?;
 
+        // Ask the user to specify the remote to use.
+        let remote_message = format!(
+            "Select the remote to use for pushing and pulling branches:",
+        );
+        
+        // Get available remotes
+        let remotes: Vec<String> = repo
+            .remotes()?
+            .iter()
+            .filter_map(|r| r.map(|s| s.to_string()))
+            .collect();
+        
+        let selected_remote = if remotes.is_empty() {
+            return Err(StError::RemoteNotFound("No remotes configured".to_string()));
+        } else if remotes.len() == 1 {
+            // If there's only one remote, use it automatically
+            println!("Using remote: {}", Blue.paint(&remotes[0]));
+            remotes[0].clone()
+        } else {
+            // Multiple remotes available, let user choose
+            Select::new(&remote_message, remotes).prompt()?
+        };
+
         // Print the welcome message.
         println!(
             "\nSuccessfully set up repository with `{}`. Happy stacking ✨📚\n",
             Blue.paint("st")
         );
 
-        Ok(StContext::fresh(config, repo, trunk_branch))
+        Ok(StContext::fresh(config, repo, trunk_branch, selected_remote))
     }
 }
 

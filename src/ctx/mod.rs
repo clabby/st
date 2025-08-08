@@ -38,12 +38,12 @@ pub struct StContext<'a> {
 }
 
 impl<'a> StContext<'a> {
-    /// Creates a fresh [StContext] with the given [Repository] and trunk branch name.
-    pub fn fresh(cfg: StConfig, repository: &'a Repository, trunk: String) -> Self {
+    /// Creates a fresh [StContext] with the given [Repository], trunk branch name, and remote name.
+    pub fn fresh(cfg: StConfig, repository: &'a Repository, trunk: String, remote: String) -> Self {
         Self {
             cfg,
             repository,
-            tree: StackTree::new(trunk),
+            tree: StackTree::new(trunk, remote),
         }
     }
 
@@ -69,10 +69,10 @@ impl<'a> StContext<'a> {
 
     /// Parses the GitHub owner and repository from the current repository's remote URL.
     pub fn owner_and_repository(&self) -> StResult<(String, String)> {
-        let remote = self.repository.find_remote("origin")?;
+        let remote = self.repository.find_remote(&self.tree.remote_name)?;
         let url = remote
             .url()
-            .ok_or(StError::RemoteNotFound("origin".to_string()))?;
+            .ok_or(StError::RemoteNotFound(self.tree.remote_name.clone()))?;
 
         let (org, repo) = if url.starts_with("git@") {
             // Handle SSH URL: git@github.com:org/repo.git
