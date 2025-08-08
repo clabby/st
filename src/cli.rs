@@ -86,11 +86,6 @@ impl Cli {
             .collect::<StResult<Vec<_>>>()?;
         let trunk_branch = Select::new(&setup_message, branches).prompt()?;
 
-        // Ask the user to specify the remote to use.
-        let remote_message = format!(
-            "Select the remote to use for pushing and pulling branches:",
-        );
-        
         // Get available remotes
         let remotes: Vec<String> = repo
             .remotes()?
@@ -98,15 +93,43 @@ impl Cli {
             .filter_map(|r| r.map(|s| s.to_string()))
             .collect();
         
-        let selected_remote = if remotes.is_empty() {
+        if remotes.is_empty() {
             return Err(StError::RemoteNotFound("No remotes configured".to_string()));
-        } else if remotes.len() == 1 {
-            // If there's only one remote, use it automatically
-            println!("Using remote: {}", Blue.paint(&remotes[0]));
-            remotes[0].clone()
+        }
+        
+        let (pr_remote, push_remote) = if remotes.len() == 1 {
+            // If there's only one remote, use it for both operations
+            println!("Using remote '{}' for both PRs and pushing", Blue.paint(&remotes[0]));
+            (remotes[0].clone(), remotes[0].clone())
         } else {
-            // Multiple remotes available, let user choose
-            Select::new(&remote_message, remotes).prompt()?
+            // Multiple remotes available, ask about the workflow
+            let workflow_message = "How do you work with this repository?";
+            let workflow_options = vec![
+                "Single remote (push and create PRs on the same remote)",
+                "Fork model (push to fork, create PRs on upstream)"
+            ];
+            let workflow = Select::new(workflow_message, workflow_options).prompt()?;
+            
+            if workflow.contains("Single remote") {
+                let remote_message = "Select the remote to use:";
+                let selected_remote = Select::new(remote_message, remotes).prompt()?;
+                (selected_remote.clone(), selected_remote)
+            } else {
+                // Fork model
+                let pr_remote_message = "Select remote for creating pull requests (upstream):";
+                let pr_remote = Select::new(pr_remote_message, remotes.clone()).prompt()?;
+                
+                let push_remote_message = "Select remote for pushing branches (your fork):";
+                let push_remote = Select::new(push_remote_message, remotes).prompt()?;
+                
+                println!(
+                    "Fork model configured: PRs → {}, Push → {}",
+                    Blue.paint(&pr_remote),
+                    Blue.paint(&push_remote)
+                );
+                
+                (pr_remote, push_remote)
+            }
         };
 
         // Print the welcome message.
@@ -115,7 +138,7 @@ impl Cli {
             Blue.paint("st")
         );
 
-        Ok(StContext::fresh(config, repo, trunk_branch, selected_remote))
+        Ok(StContext::fresh(config, repo, trunk_branch, pr_remote, push_remote))
     }
 }
 

@@ -37,10 +37,18 @@ impl SubmitCmd {
         self.pre_flight(&mut ctx, &stack, &mut pulls).await?;
 
         // Submit the stack.
-        println!(
-            "\n🐙 Submitting changes to remote `{}`...",
-            Color::Blue.paint(&ctx.tree.remote_name)
-        );
+        if ctx.is_fork_model() {
+            println!(
+                "\n🐙 Submitting changes: Push → `{}`, PRs → `{}`...",
+                Color::Blue.paint(&ctx.tree.push_remote),
+                Color::Blue.paint(&ctx.tree.pr_remote)
+            );
+        } else {
+            println!(
+                "\n🐙 Submitting changes to remote `{}`...",
+                Color::Blue.paint(&ctx.tree.pr_remote)
+            );
+        }
         self.submit_stack(&mut ctx, &mut pulls, &owner, &repo)
             .await?;
 
@@ -96,7 +104,8 @@ impl SubmitCmd {
         // Iterate over the stack and submit PRs.
         for (i, branch) in stack.iter().enumerate().skip(1) {
             let parent = &stack[i - 1];
-            let remote_name = ctx.tree.remote_name.clone();
+            let push_remote = ctx.tree.push_remote.clone();
+            let head_branch = ctx.format_pr_head_branch(branch)?;
 
             let tracked_branch = ctx
                 .tree
@@ -142,7 +151,7 @@ impl SubmitCmd {
                 }
 
                 // Push the branch to the remote.
-                ctx.repository.push_branch(branch, &remote_name, self.force)?;
+                ctx.repository.push_branch(branch, &push_remote, self.force)?;
 
                 // Print success message.
                 println!("Updated branch `{}` on remote.", Color::Green.paint(branch));
@@ -150,14 +159,14 @@ impl SubmitCmd {
                 // If the PR has not been submitted yet.
 
                 // Push the branch to the remote.
-                ctx.repository.push_branch(branch, &remote_name, self.force)?;
+                ctx.repository.push_branch(branch, &push_remote, self.force)?;
 
                 // Prompt the user for PR metadata.
                 let metadata = Self::prompt_pr_metadata(branch, parent)?;
 
                 // Submit PR.
                 let pr_info = pulls
-                    .create(metadata.title, branch, parent)
+                    .create(metadata.title, head_branch, parent)
                     .body(metadata.body)
                     .draft(metadata.is_draft)
                     .send()
